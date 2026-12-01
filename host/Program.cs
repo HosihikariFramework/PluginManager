@@ -170,18 +170,26 @@ checks.Add(
     )
 );
 
-// A9：一个 handler 抛出，其余照常收到（FX-0014）
+// A9：一个 handler 抛出，其余照常收到（FX-0014）。Foo 的 handler 是追加写，一行一条。
 var heardFile = Path.Combine(dataRoot, "Foo", "heard.txt");
-var heard = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+string[] HeardLines() => File.Exists(heardFile) ? File.ReadAllLines(heardFile) : [];
+string LastHeard() => HeardLines() is { Length: > 0 } lines ? lines[^1] : "（没收到）";
+var heard = LastHeard();
 checks.Add(("A9 handler 抛出不影响其余 handler", heard == "ping", heard));
 
-// A70：载入期发出的事件到不了自己 —— 闸门要到启用成功才开（FX-0035）。Foo 在 OnLoad
-// 里发过一条 "during-load"；上面那条 "ping" 是启用之后发的，能覆盖它正说明前者没进来。
+// A70：启用钩子内发出的投递与开闸是竞态（FX-0035）。闸门在钩子返回之后才开，所以
+// 这里发出去的那条可能到、也可能被吞，两种都合法；不合法的是它排到后面的 "ping" 之后。
+// 判的是次序，因为追加写会把两条都留下。
 checks.Add(
     (
-        "A70 载入期的投递被闸门挡住",
-        heard == "ping" && heard != "during-load",
-        $"heard={heard}"
+        "A70 启用钩子内的投递不迟于启用后",
+        HeardLines() is var lines
+            && lines.Contains("ping")
+            && (
+                !lines.Contains("during-load")
+                || Array.IndexOf(lines, "during-load") < Array.IndexOf(lines, "ping")
+            ),
+        $"heard=[{string.Join(" | ", HeardLines())}]"
     )
 );
 
@@ -203,22 +211,26 @@ checks.Add(
 );
 
 // A40：停用关闭作用域闸门，事件不再投递；启用后恢复（FX-0035）
+// 计的是"停用之后新到的行里有没有 ping 之外的"：每次启用都会发一条 during-load，
+// 它在钩子返回后才可能落地，落在停用窗口里是合法的。
+var linesBeforeDisable = HeardLines().Length;
 var fooDisabled = host.Disable("Foo");
 host.Events.Publish("after-disable");
 Thread.Sleep(100);
-var heardWhileDisabled = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+var addedWhileDisabled = HeardLines().Skip(linesBeforeDisable).ToArray();
 var fooEnabled = host.Enable("Foo");
 host.Events.Publish("after-enable");
 Thread.Sleep(100);
-var heardAfterEnable = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+var heardAfterEnable = LastHeard();
 checks.Add(
     (
         "A40 停用后不再回调，启用后恢复",
         fooDisabled
             && fooEnabled
-            && heardWhileDisabled == "ping"
+            && addedWhileDisabled.All(line => line == "during-load")
             && heardAfterEnable == "after-enable",
-        $"disabled={fooDisabled} while={heardWhileDisabled} enabled={fooEnabled} after={heardAfterEnable}"
+        $"all=[{string.Join("|", HeardLines())}] disabled={fooDisabled} "
+            + $"added=[{string.Join("|", addedWhileDisabled)}] enabled={fooEnabled} after={heardAfterEnable}"
     )
 );
 

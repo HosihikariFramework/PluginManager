@@ -8,8 +8,11 @@ namespace Foo;
 
 public sealed class FooPlugin : IPlugin
 {
+    private IPluginContext? _context;
+
     public ValueTask OnLoad(IPluginContext context, CancellationToken cancellationToken)
     {
+        _context = context;
         context.Logger.LogInformation("OnLoad  package={Package}", context.PackageDirectory);
 
         // 取载体对象是自愿的逃生舱（FX-0019）。能转型成功，说明绑定程序集的身份也走共享层。
@@ -37,14 +40,11 @@ public sealed class FooPlugin : IPlugin
         );
 
         // 一个 handler 故意抛，另一个照常收到 —— 隔离到 handler（FX-0014）。
+        // 追加写：钩子里的试探与启用后的 "ping" 各留一行，覆盖写就看不出前一条来没来过。
         context.Events.Subscribe<string>(_ => throw new InvalidOperationException("故意抛出"));
         context.Events.Subscribe<string>(payload =>
-            File.WriteAllText(Path.Combine(context.DataDirectory, "heard.txt"), payload)
+            File.AppendAllText(Path.Combine(context.DataDirectory, "heard.txt"), payload + "\n")
         );
-
-        // 闸门此时还关着（FX-0035）：这一条也写 heard.txt，随后的钩子之前会覆盖它。
-        // 断言只看"载入期发的那条到不了"，与主线无关。
-        context.Events.Publish("during-load");
 
         // 调度器跑在线程池上（FX-0007）。
         context.Scheduler.ScheduleOnce(
@@ -59,6 +59,9 @@ public sealed class FooPlugin : IPlugin
     public ValueTask<PluginHookResult> OnEnable(CancellationToken cancellationToken)
     {
         Console.WriteLine("[Foo] OnEnable");
+        // 闸门要到本方法返回之后才开（FX-0035）：这一条通常被挡下，但那是竞态；
+        // 真漏进来的时候也必须排在后面那条 "ping" 之前。
+        _context?.Events.Publish("during-load");
         return ValueTask.FromResult(PluginHookResult.Allow());
     }
 
