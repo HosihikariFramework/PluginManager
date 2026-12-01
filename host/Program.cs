@@ -177,17 +177,19 @@ string LastHeard() => HeardLines() is { Length: > 0 } lines ? lines[^1] : "（�
 var heard = LastHeard();
 checks.Add(("A9 handler 抛出不影响其余 handler", heard == "ping", heard));
 
-// A70：启用钩子内发出的投递与开闸是竞态（FX-0035）。闸门在钩子返回之后才开，所以
-// 这里发出去的那条可能到、也可能被吞，两种都合法；不合法的是它排到后面的 "ping" 之后。
-// 判的是次序，因为追加写会把两条都留下。
+// A70：两个钩子里的投递都归闸门管（FX-0035）。载入期间没人开闸，OnLoad 里发的
+// "during-load" 必然被挡；启用钩子里的 "during-enable" 则是和开闸赛跑 —— 到与不到
+// 都合法，不合法的是它排到后面的 "ping" 之后。追加写会把真漏进来的留在文件里，
+// 所以判缺席和次序，不判最后一条。
 checks.Add(
     (
-        "A70 启用钩子内的投递不迟于启用后",
+        "A70 钩子里的投递被闸门挡住",
         HeardLines() is var lines
             && lines.Contains("ping")
+            && !lines.Contains("during-load")
             && (
-                !lines.Contains("during-load")
-                || Array.IndexOf(lines, "during-load") < Array.IndexOf(lines, "ping")
+                !lines.Contains("during-enable")
+                || Array.IndexOf(lines, "during-enable") < Array.IndexOf(lines, "ping")
             ),
         $"heard=[{string.Join(" | ", HeardLines())}]"
     )
@@ -211,8 +213,8 @@ checks.Add(
 );
 
 // A40：停用关闭作用域闸门，事件不再投递；启用后恢复（FX-0035）
-// 计的是"停用之后新到的行里有没有 ping 之外的"：每次启用都会发一条 during-load，
-// 它在钩子返回后才可能落地，落在停用窗口里是合法的。
+// 计的是"停用之后新到的行里有哪些"：每次启用都可能把期间发的 during-enable 漏进来，
+// 它落在停用窗口里是合法的；除此之外的每一行都是闸门没关住。
 var linesBeforeDisable = HeardLines().Length;
 var fooDisabled = host.Disable("Foo");
 host.Events.Publish("after-disable");
@@ -227,7 +229,7 @@ checks.Add(
         "A40 停用后不再回调，启用后恢复",
         fooDisabled
             && fooEnabled
-            && addedWhileDisabled.All(line => line == "during-load")
+            && addedWhileDisabled.All(line => line is "during-enable")
             && heardAfterEnable == "after-enable",
         $"all=[{string.Join("|", HeardLines())}] disabled={fooDisabled} "
             + $"added=[{string.Join("|", addedWhileDisabled)}] enabled={fooEnabled} after={heardAfterEnable}"

@@ -52,6 +52,10 @@ public sealed class FooPlugin : IPlugin
             () => File.WriteAllText(Path.Combine(context.DataDirectory, "scheduled.txt"), "ran")
         );
 
+        // 闸门此时还关着（FX-0035），而且整个载入期间没人会开它：这一条必然被挡下。
+        // 追加写让它和启用之后那些行并存，断言据它的缺席判定。
+        context.Events.Publish("during-load");
+
         // 这两个句柄**故意不保存、不退订**：框架应当在卸载时自己收回（FX-0004）。
         return ValueTask.CompletedTask;
     }
@@ -61,7 +65,7 @@ public sealed class FooPlugin : IPlugin
         Console.WriteLine("[Foo] OnEnable");
         // 闸门要到本方法返回之后才开（FX-0035）：这一条通常被挡下，但那是竞态；
         // 真漏进来的时候也必须排在后面那条 "ping" 之前。
-        _context?.Events.Publish("during-load");
+        _context?.Events.Publish("during-enable");
         return ValueTask.FromResult(PluginHookResult.Allow());
     }
 
