@@ -170,10 +170,30 @@ checks.Add(
     )
 );
 
-// A9：一个 handler 抛出，其余照常收到（FX-0014）
+// A9：一个 handler 抛出，其余照常收到（FX-0014）。Foo 的 handler 是追加写，一行一条。
 var heardFile = Path.Combine(dataRoot, "Foo", "heard.txt");
-var heard = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+string[] HeardLines() => File.Exists(heardFile) ? File.ReadAllLines(heardFile) : [];
+string LastHeard() => HeardLines() is { Length: > 0 } lines ? lines[^1] : "（没收到）";
+var heard = LastHeard();
 checks.Add(("A9 handler 抛出不影响其余 handler", heard == "ping", heard));
+
+// A70：两个钩子里的投递都归闸门管（FX-0035）。载入期间没人开闸，OnLoad 里发的
+// "during-load" 必然被挡；启用钩子里的 "during-enable" 则是和开闸赛跑 —— 到与不到
+// 都合法，不合法的是它排到后面的 "ping" 之后。追加写会把真漏进来的留在文件里，
+// 所以判缺席和次序，不判最后一条。
+checks.Add(
+    (
+        "A70 钩子里的投递被闸门挡住",
+        HeardLines() is var lines
+            && lines.Contains("ping")
+            && !lines.Contains("during-load")
+            && (
+                !lines.Contains("during-enable")
+                || Array.IndexOf(lines, "during-enable") < Array.IndexOf(lines, "ping")
+            ),
+        $"heard=[{string.Join(" | ", HeardLines())}]"
+    )
+);
 
 // A10：调度器的一次性任务真的跑了（FX-0007）。50ms 的定时器在忙机器上会晚到，
 // 所以等一会儿再判，判的是"最终跑了"而不是"到这一行时已跑"。
@@ -193,22 +213,26 @@ checks.Add(
 );
 
 // A40：停用关闭作用域闸门，事件不再投递；启用后恢复（FX-0035）
+// 计的是"停用之后新到的行里有哪些"：每次启用都可能把期间发的 during-enable 漏进来，
+// 它落在停用窗口里是合法的；除此之外的每一行都是闸门没关住。
+var linesBeforeDisable = HeardLines().Length;
 var fooDisabled = host.Disable("Foo");
 host.Events.Publish("after-disable");
 Thread.Sleep(100);
-var heardWhileDisabled = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+var addedWhileDisabled = HeardLines().Skip(linesBeforeDisable).ToArray();
 var fooEnabled = host.Enable("Foo");
 host.Events.Publish("after-enable");
 Thread.Sleep(100);
-var heardAfterEnable = File.Exists(heardFile) ? File.ReadAllText(heardFile) : "（没收到）";
+var heardAfterEnable = LastHeard();
 checks.Add(
     (
         "A40 停用后不再回调，启用后恢复",
         fooDisabled
             && fooEnabled
-            && heardWhileDisabled == "ping"
+            && addedWhileDisabled.All(line => line is "during-enable")
             && heardAfterEnable == "after-enable",
-        $"disabled={fooDisabled} while={heardWhileDisabled} enabled={fooEnabled} after={heardAfterEnable}"
+        $"all=[{string.Join("|", HeardLines())}] disabled={fooDisabled} "
+            + $"added=[{string.Join("|", addedWhileDisabled)}] enabled={fooEnabled} after={heardAfterEnable}"
     )
 );
 
