@@ -458,6 +458,8 @@ public static class NativeHostingEntry
                         )
                     );
                     (startup.Services as IDisposable)?.Dispose();
+                    // 走到 StopCore 的机会没有了：容器已经收掉，借出的管理器也必须收回。
+                    host.ClearPluginManagerAccessor();
                     return 1;
                 }
             }
