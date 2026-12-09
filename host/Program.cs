@@ -1102,9 +1102,32 @@ checks.Add(
     )
 );
 
+// A71：管理器经 accessor 借给组件（FX-0068）——构造即绑定、组件从载体服务里拿到，
+// 用完由停止路径收回；两个只读属性如实反映构造参数。
+var startupAccessor = carrierStartup.Services.GetService(typeof(PluginManagerAccessor))
+    as PluginManagerAccessor;
+var boundDuringRun =
+    startupAccessor is not null
+    && ReferenceEquals(startupAccessor.Manager, startupHost)
+    && ReferenceEquals(ProbeCarrierComponent.SeenAccessor, startupAccessor);
+startupHost.ClearPluginManagerAccessor();
+checks.Add(
+    (
+        "A71 管理器经 accessor 借给组件，收回后断开",
+        boundDuringRun
+            && startupAccessor is not null
+            && startupAccessor.Manager is null
+            && !startupHost.OwnsPluginSet
+            && string.Equals(startupHost.PluginsRoot, pluginsRoot, StringComparison.Ordinal),
+        $"bound={boundDuringRun} cleared={startupAccessor?.Manager is null} "
+            + $"owns={startupHost.OwnsPluginSet} root={startupHost.PluginsRoot}"
+    )
+);
+
 // A69：父级重载后换代载体服务——组件重新启动时看到的必须是新的提供器（FX-0065）。
 var republishOld = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
     .AddSingleton(startupLoggerFactory)
+    .AddSingleton<PluginManagerAccessor>()
     .AddSingleton<DisposableProbe>()
     .AddSingleton<AsyncDisposableProbe>()
     .BuildServiceProvider();
@@ -1112,8 +1135,11 @@ var oldProbe = republishOld.GetRequiredService<DisposableProbe>();
 var oldAsyncProbe = republishOld.GetRequiredService<AsyncDisposableProbe>();
 var republishNew = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
     .AddSingleton(startupLoggerFactory)
+    .AddSingleton<PluginManagerAccessor>()
     .AddSingleton(new ProbeCarrierService(7))
     .BuildServiceProvider();
+var oldAccessor = republishOld.GetRequiredService<PluginManagerAccessor>();
+var newAccessor = republishNew.GetRequiredService<PluginManagerAccessor>();
 var republishHost = new PluginManager(
     pluginsRoot,
     Path.Combine(stage, "carrier-republish", "data"),
@@ -1121,7 +1147,10 @@ var republishHost = new PluginManager(
     _ => { },
     republishOld
 );
+var oldBoundBefore = ReferenceEquals(oldAccessor.Manager, republishHost);
 republishHost.RepublishCarrierServices(republishNew);
+var republishedSwapped =
+    oldAccessor.Manager is null && ReferenceEquals(newAccessor.Manager, republishHost);
 var republishStarted = republishHost.StartComponents(
     startupHome,
     [
@@ -1146,6 +1175,43 @@ checks.Add(
             && oldAsyncProbe.Disposed,
         $"started={republishStarted} handle={republishedService?.HostHandle} "
             + $"oldDisposed={oldProbe.Disposed}/{oldAsyncProbe.Disposed}"
+    )
+);
+
+// A72：换代时 accessor 跟着换——旧容器上的断开，新容器上的绑上（FX-0065 / 0068）。
+checks.Add(
+    (
+        "A72 换代后 accessor 绑到新容器上",
+        oldBoundBefore && republishedSwapped,
+        $"oldBound={oldBoundBefore} swapped={republishedSwapped}"
+    )
+);
+
+// A73：没有 accessor 的普通容器照常起停组件；组件拿到空。
+var plainHost = new PluginManager(
+    pluginsRoot,
+    Path.Combine(stage, "carrier-plain", "data"),
+    Path.Combine(stage, "carrier-plain", "config"),
+    _ => { },
+    services
+);
+var plainStarted = plainHost.StartComponents(
+    startupHome,
+    [
+        new ManifestCarrierComponent
+        {
+            Assembly = "probe.dll",
+            Type = "Hosihikari.Bindings.ProbeCarrierComponent",
+        },
+    ]
+);
+plainHost.StopComponents();
+plainHost.ClearPluginManagerAccessor();
+checks.Add(
+    (
+        "A73 没有 accessor 的容器照常起停组件",
+        plainStarted && ProbeCarrierComponent.SeenAccessor is null,
+        $"started={plainStarted} accessor={ProbeCarrierComponent.SeenAccessor is not null}"
     )
 );
 

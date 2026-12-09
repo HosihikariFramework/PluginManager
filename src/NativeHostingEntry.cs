@@ -165,6 +165,8 @@ public static class NativeHostingEntry
 
             // 组件停止在分发停止之前（FX-0061）；超时只记账，不拖住退出。
             host.StopComponents();
+            // 组件收完之后收回管理器借出（FX-0068）。
+            host.ClearPluginManagerAccessor();
             host.UnloadChildren();
             for (var i = 0; i < 10; i++)
             {

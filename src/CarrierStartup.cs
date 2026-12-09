@@ -64,7 +64,10 @@ internal sealed class CarrierStartup
         {
             carrierDirectory = Path.GetFullPath(carrierDirectory);
         }
-        var services = new ServiceCollection().AddSingleton(loggerFactory);
+        // accessor 先于容器建成注册：组件在 StartAsync 里从 CarrierServices 取管理器（FX-0068）。
+        var services = new ServiceCollection()
+            .AddSingleton(loggerFactory)
+            .AddSingleton<PluginManagerAccessor>();
         var shared = new List<Assembly>();
 
         if (carrierDirectory is { Length: > 0 })
