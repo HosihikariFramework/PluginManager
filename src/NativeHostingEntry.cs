@@ -372,6 +372,8 @@ public static class NativeHostingEntry
                             string.Join(" | ", restarted.Components)
                         )
                     );
+                    // 与首次启动同一条收尾：不经过 StopCore，借出的管理器在这里收回。
+                    reused.ClearPluginManagerAccessor();
                     return 1;
                 }
 
