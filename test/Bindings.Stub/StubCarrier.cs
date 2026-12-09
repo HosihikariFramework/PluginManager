@@ -95,12 +95,16 @@ public sealed class ProbeCarrierComponent : ICarrierComponent
     public static IEventBus? SeenBus;
     public static bool SawBootstrap;
     public static IServiceProvider? SeenCarrierServices;
+    public static PluginManagerAccessor? SeenAccessor;
 
     public ValueTask StartAsync(ICarrierComponentContext context, CancellationToken token)
     {
         SeenBus = context.Events;
         SawBootstrap = ProbeConfigurator.BootstrapRan;
         SeenCarrierServices = context.CarrierServices;
+        SeenAccessor =
+            context.CarrierServices.GetService(typeof(PluginManagerAccessor))
+            as PluginManagerAccessor;
         context.Logger.LogInformation("probe component started");
         Interlocked.Increment(ref Started);
         return ValueTask.CompletedTask;

@@ -165,6 +165,8 @@ public static class NativeHostingEntry
 
             // 组件停止在分发停止之前（FX-0061）；超时只记账，不拖住退出。
             host.StopComponents();
+            // 组件收完之后收回管理器借出（FX-0068）。
+            host.ClearPluginManagerAccessor();
             host.UnloadChildren();
             for (var i = 0; i < 10; i++)
             {
@@ -370,6 +372,8 @@ public static class NativeHostingEntry
                             string.Join(" | ", restarted.Components)
                         )
                     );
+                    // 与首次启动同一条收尾：不经过 StopCore，借出的管理器在这里收回。
+                    reused.ClearPluginManagerAccessor();
                     return 1;
                 }
 
@@ -456,6 +460,8 @@ public static class NativeHostingEntry
                         )
                     );
                     (startup.Services as IDisposable)?.Dispose();
+                    // 走到 StopCore 的机会没有了：容器已经收掉，借出的管理器也必须收回。
+                    host.ClearPluginManagerAccessor();
                     return 1;
                 }
             }

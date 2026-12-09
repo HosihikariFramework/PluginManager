@@ -21,5 +21,12 @@
       Condition="!Exists('../../../Plugin.Abstractions/src/Hosihikari.Plugin.Abstractions.csproj')"
       ExcludeAssets="runtime"
     />
+    <!-- accessor 住在核心程序集里；同样只编译，运行期由宿主提供。 -->
+    <ProjectReference
+      Include="../../src/Hosihikari.PluginManager.csproj"
+      Condition="Exists('../../src/Hosihikari.PluginManager.csproj')"
+      Private="false"
+      ExcludeAssets="runtime"
+    />
   </ItemGroup>
 </Project>

@@ -28,6 +28,7 @@ public sealed class PluginManager
     // 载体服务在父级重载后可以换代（Endstone 的 Plugin* 会变），所以不是 readonly；
     // 换代经 RepublishCarrierServices，由托管入口在重载路径上调用（FX-0065）。
     private IServiceProvider? _carrierServices;
+    private PluginManagerAccessor? _accessor;
     private readonly Action<string>? _onRemoved;
     private readonly object _gate = new();
 
@@ -103,6 +104,7 @@ public sealed class PluginManager
         _configRoot = configRoot;
         _reportFault = reportFault;
         _carrierServices = carrierServices;
+        BindPluginManagerAccessor(carrierServices);
         _onRemoved = onRemoved;
         _loggerFactory =
             carrierServices?.GetService(typeof(ILoggerFactory)) as ILoggerFactory
@@ -266,6 +268,12 @@ public sealed class PluginManager
         }
     }
 
+    /// <summary>管理器是否拥有插件集：自持态为真，父级在场时为假（FX-0003 / 0062）。</summary>
+    public bool OwnsPluginSet => _ownsPluginSet;
+
+    /// <summary>插件包根目录；操作员命令按名字在这里拼包路径。</summary>
+    public string PluginsRoot => _pluginsRoot;
+
     /// <summary>在场的插件名。已经放下、只等回收的那些不算（见 <see cref="PluginState"/>）。</summary>
     public IReadOnlyCollection<string> LoadedNames
     {
@@ -337,12 +345,35 @@ public sealed class PluginManager
     internal void RepublishCarrierServices(IServiceProvider services)
     {
         var previous = _carrierServices;
+        ClearPluginManagerAccessor();
         _carrierServices = services;
+        BindPluginManagerAccessor(services);
         // 上一代的容器由我们自己建（托管入口），换掉时把它收掉：注册进来的单例可能攥着计时器之类的东西。
         if (previous is not null && !ReferenceEquals(previous, services))
         {
             DisposeCarrierServices(previous);
         }
+    }
+
+    /// <summary>从载体服务里取 accessor 并交出自己（FX-0068）；没有 accessor 的容器同样合法。</summary>
+    private void BindPluginManagerAccessor(IServiceProvider? services)
+    {
+        _accessor = services?.GetService(typeof(PluginManagerAccessor)) as PluginManagerAccessor;
+        if (_accessor is not null)
+        {
+            _accessor.Manager = this;
+        }
+    }
+
+    /// <summary>停止或换代时收回；只清还指着自己的那份，避免把新一代的绑定抹掉。</summary>
+    internal void ClearPluginManagerAccessor()
+    {
+        if (_accessor is not null && ReferenceEquals(_accessor.Manager, this))
+        {
+            _accessor.Manager = null;
+        }
+
+        _accessor = null;
     }
 
     /// <summary>

@@ -31,6 +31,10 @@ do the same when changing the contract or native probing.
 - Public names follow FX-0040. 1.x changes are additive (FX-0041) and carry no Reload verb; v2
   adds `Reload` for the self-hosted set only (FX-0062) and still never cascades unload.
 - Unload timeout is a failed unload and leaves the slot `Detached` (FX-0042).
+- Carrier components read the manager through `PluginManagerAccessor`, registered in
+  `CarrierStartup` and bound by the manager constructor; it is cleared on stop and rebound on
+  provider swap (FX-0068). `OwnsPluginSet` and `PluginsRoot` are the read-only facts a component
+  needs; the accessor never outlives a start.
 - Operator-facing messages (logs, load reports, unload reasons) come from `src/Resources/CoreStrings.resx`
   (neutral English) and `CoreStrings.zh.resx`; exception messages are English (FX-0050).
 - On release, keep the `hosihikari-core-<version>.zip` name, `src/Hosihikari.PluginManager.csproj`
