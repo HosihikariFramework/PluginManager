@@ -192,6 +192,9 @@ public static class NativeHostingEntry
                 s_removalCallback = IntPtr.Zero;
                 s_removalUser = IntPtr.Zero;
             }
+            // 进程马上退出：收掉日志工厂，把控制台队列里最后一行冲完再走。
+            (s_loggerFactory as IDisposable)?.Dispose();
+            s_loggerFactory = null;
         }
     }
 
