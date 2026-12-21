@@ -33,8 +33,9 @@ public static class NativeHostingEntry
     /// 2：<see cref="Start"/> / <see cref="StartUnderParent"/> 的参数改为
     /// <c>{ const char* carrier_directory; void* host; }</c>（FX-0065）。
     /// 3：入口表新增 <see cref="CarrierEnabled"/>，载体插件被父级启用时由原生侧调用（FX-0067）。
+    /// 4：入口表新增 <see cref="Stop"/>，自持态正常退出时由原生垫片调用（FX-0069）。
     /// </summary>
-    public const int HostingContractVersion = 3;
+    public const int HostingContractVersion = 4;
 
     /// <summary>给原生垫片读取的契约版本入口。</summary>
     [UnmanagedCallersOnly]
@@ -131,6 +132,13 @@ public static class NativeHostingEntry
     public static int StopUnderParent(IntPtr arg, int argSizeInBytes) => StopCore();
 
     /// <summary>
+    /// 自持态正常退出入口（FX-0069）：停载体组件并收回借出的管理器（FX-0068）。
+    /// 子插件不卸载（FX-0020）；重复调用无操作。
+    /// </summary>
+    [UnmanagedCallersOnly]
+    public static int Stop(IntPtr arg, int argSizeInBytes) => StopSelfHosted();
+
+    /// <summary>
     /// 载体插件自己被父级启用了（Endstone 的 <c>onEnable</c>）。可注册的调用从这一刻起才被接受，
     /// 所以能力层的等待闸门在这里统一放开 —— 子插件的 <c>OnEnable</c> 已经先于父级跑完，
     /// 只靠轮询会晚整整一拍。
@@ -149,6 +157,44 @@ public static class NativeHostingEntry
         {
             s_loggerFactory?.CreateLogger("Hosihikari").LogError(ex, "启用信号分发失败");
             return 1;
+        }
+    }
+
+    private static int StopSelfHosted()
+    {
+        var logger = s_loggerFactory?.CreateLogger("Hosihikari");
+        var host = s_host;
+        if (host is null)
+        {
+            return 0;
+        }
+
+        try
+        {
+            // 组件停止在退出路径上照常逆序、逐组件计时（FX-0061 / FX-0063）。
+            host.StopComponents();
+            // 组件收完之后收回管理器借出（FX-0068）。
+            host.ClearPluginManagerAccessor();
+            logger?.LogInformation("{Message}", CoreText.Get("Native_Stopped"));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "{Message}", CoreText.Get("Native_StopFailed"));
+            return 1;
+        }
+        finally
+        {
+            s_host = null;
+            NativeForwardingLoggerProvider.SetSink(IntPtr.Zero, IntPtr.Zero);
+            lock (s_removalGate)
+            {
+                s_removalCallback = IntPtr.Zero;
+                s_removalUser = IntPtr.Zero;
+            }
+            // 进程马上退出：收掉日志工厂，把控制台队列里最后一行冲完再走。
+            (s_loggerFactory as IDisposable)?.Dispose();
+            s_loggerFactory = null;
         }
     }
 
