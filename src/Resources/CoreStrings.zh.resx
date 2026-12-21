@@ -316,6 +316,12 @@
   <data name="Native_ComponentsFailed" xml:space="preserve">
     <value>载体组件启动失败，启动中止 —— {0}</value>
   </data>
+  <data name="Native_Stopped" xml:space="preserve">
+    <value>载体组件已停止</value>
+  </data>
+  <data name="Native_StopFailed" xml:space="preserve">
+    <value>停止载体组件失败</value>
+  </data>
   <data name="Common_None" xml:space="preserve">
     <value>无</value>
   </data>

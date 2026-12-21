@@ -316,6 +316,12 @@
   <data name="Native_ComponentsFailed" xml:space="preserve">
     <value>Carrier components failed to start; startup stops - {0}</value>
   </data>
+  <data name="Native_Stopped" xml:space="preserve">
+    <value>Carrier components stopped</value>
+  </data>
+  <data name="Native_StopFailed" xml:space="preserve">
+    <value>Stopping carrier components failed</value>
+  </data>
   <data name="Common_None" xml:space="preserve">
     <value>none</value>
   </data>
