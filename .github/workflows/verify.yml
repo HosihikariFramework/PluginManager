@@ -140,9 +140,9 @@ jobs:
           set -euo pipefail
           bash ./pack.sh 0.0.0-check
           archive=artifacts/hosihikari-core-0.0.0-check.sei
-          tar -tzf "$archive" | grep -q 'plugins/hosihikari/Hosihikari.PluginManager.dll'
-          tar -tzf "$archive" | grep -q 'plugins/hosihikari/Hosihikari.PluginManager.runtimeconfig.json'
-          tar -tzf "$archive" | grep -q 'plugins/hosihikari/NuGet.Versioning.dll'
+          tar -tzf "$archive" | grep -F 'plugins/hosihikari/Hosihikari.PluginManager.dll' >/dev/null
+          tar -tzf "$archive" | grep -F 'plugins/hosihikari/Hosihikari.PluginManager.runtimeconfig.json' >/dev/null
+          tar -tzf "$archive" | grep -F 'plugins/hosihikari/NuGet.Versioning.dll' >/dev/null
           test "$(tar -xOzf "$archive" sei.json | jq -r .name)" = hosihikari
           test "$(tar -xOzf "$archive" sei.json | jq -r .version)" = 0.0.0-check
           test "$(tar -xOzf "$archive" sei.json | jq -r .schemaVersion)" = 3
