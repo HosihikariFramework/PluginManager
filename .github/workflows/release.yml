@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="artifacts/hosihikari-core-$VERSION.sei"
-          tar -tzf "$archive" | grep -q 'plugins/hosihikari/Hosihikari.PluginManager.dll'
+          tar -tzf "$archive" | grep -F 'plugins/hosihikari/Hosihikari.PluginManager.dll' >/dev/null
           test "$(tar -xOzf "$archive" sei.json | jq -r .name)" = hosihikari
           test "$(tar -xOzf "$archive" sei.json | jq -r .version)" = "$VERSION"
           test "$(tar -xOzf "$archive" sei.json | jq -r .schemaVersion)" = 3
