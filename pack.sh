@@ -47,5 +47,5 @@ cat > "$out/package/sei.json" <<EOF
 }
 EOF
 
-(cd "$out/package" && zip -qr "$out/hosihikari-core-$version.zip" plugins sei.json)
-echo "$out/hosihikari-core-$version.zip"
+(cd "$out/package" && tar -czf "$out/hosihikari-core-$version.sei" plugins sei.json)
+echo "$out/hosihikari-core-$version.sei"

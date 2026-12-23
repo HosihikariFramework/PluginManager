@@ -48,12 +48,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          zip="artifacts/hosihikari-core-$VERSION.zip"
-          unzip -l "$zip" | grep -q 'plugins/hosihikari/Hosihikari.PluginManager.dll'
-          test "$(unzip -p "$zip" sei.json | jq -r .name)" = hosihikari
-          test "$(unzip -p "$zip" sei.json | jq -r .version)" = "$VERSION"
-          test "$(unzip -p "$zip" sei.json | jq -r .schemaVersion)" = 3
-          test "$(unzip -p "$zip" sei.json | jq -r .artifact.layout)" = root
+          archive="artifacts/hosihikari-core-$VERSION.sei"
+          tar -tzf "$archive" | grep -q 'plugins/hosihikari/Hosihikari.PluginManager.dll'
+          test "$(tar -xOzf "$archive" sei.json | jq -r .name)" = hosihikari
+          test "$(tar -xOzf "$archive" sei.json | jq -r .version)" = "$VERSION"
+          test "$(tar -xOzf "$archive" sei.json | jq -r .schemaVersion)" = 3
+          test "$(tar -xOzf "$archive" sei.json | jq -r .artifact.layout)" = root
 
       - name: 发 release
         env:
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "${{ github.ref_name }}" \
-            PluginManager/artifacts/*.zip \
+            PluginManager/artifacts/*.sei \
             --repo "${{ github.repository }}" \
             --title "${{ github.ref_name }}" --generate-notes
 
@@ -80,7 +80,7 @@ jobs:
             exit 0
           fi
 
-          asset="hosihikari-core-$VERSION.zip"
+          asset="hosihikari-core-$VERSION.sei"
           file="PluginManager/artifacts/$asset"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$asset"
           sha=$(sha256sum "$file" | cut -d' ' -f1)
