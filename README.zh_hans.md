@@ -69,8 +69,8 @@ foreach (var info in manager.Plugins)
 
 ## 作为 Release 附件
 
-打 `v*` 标签会构建 `hosihikari-core-<版本>.zip` 并附到 GitHub Release。归档在服务端根目录解压，
-把插件管理器放进 `plugins/hosihikari/`。同时安装对应载体的原生 Shim 变体；兼容的核心版本线写在
+打 `v*` 标签会构建 tar+gzip 的 `hosihikari-core-<版本>.sei` 并附到 GitHub Release。归档在服务端根目录解压
+（`tar -xzf <归档>.sei -C <服务端根目录>`），把插件管理器放进 `plugins/hosihikari/`。同时安装对应载体的原生 Shim 变体；兼容的核心版本线写在
 HostingShim 的发布说明里，原生侧与托管侧在启动时核对 `HostingContractVersion`。
 
 源码部署时，`bash ./pack.sh <版本>` 可以在本地构建同一份归档。

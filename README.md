@@ -80,8 +80,8 @@ foreach (var info in manager.Plugins)
 
 ## As a release archive
 
-A `v*` tag builds `hosihikari-core-<version>.zip` and attaches it to the GitHub release. The
-archive extracts at the server root and places the managed core under `plugins/hosihikari/`.
+A `v*` tag builds the tar+gzip `hosihikari-core-<version>.sei` and attaches it to the GitHub release. The
+archive extracts at the server root (`tar -xzf <archive>.sei -C <server root>`) and places the managed core under `plugins/hosihikari/`.
 Install the native Shim variant for the carrier alongside it; the HostingShim release notes list
 the compatible core line, and the native and managed sides check `HostingContractVersion` at
 startup.

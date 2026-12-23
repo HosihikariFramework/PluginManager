@@ -37,7 +37,7 @@ do the same when changing the contract or native probing.
   needs; the accessor never outlives a start.
 - Operator-facing messages (logs, load reports, unload reasons) come from `src/Resources/CoreStrings.resx`
   (neutral English) and `CoreStrings.zh.resx`; exception messages are English (FX-0050).
-- On release, keep the `hosihikari-core-<version>.zip` name, `src/Hosihikari.PluginManager.csproj`
+- On release, keep the tar+gzip `hosihikari-core-<version>.sei` name, `src/Hosihikari.PluginManager.csproj`
   version, and core dependency ranges in sync. The archive extracts at the server root and writes
   `plugins/hosihikari/`. `Hosihikari.Plugin.Build`, `Hosihikari.Plugin.Pack`, and
   `Hosihikari.Testing` are versioned independently. The packer is also the
