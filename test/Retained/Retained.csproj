@@ -31,12 +31,12 @@
   <ItemGroup Condition="!Exists('../../../Plugin.Abstractions/src/Hosihikari.Plugin.Abstractions.csproj')">
     <PackageReference
       Include="Hosihikari.Plugin.Abstractions"
-      Version="[2.0.1]"
+      Version="[2.0.2]"
       ExcludeAssets="runtime"
     />
     <PackageReference
       Include="Hosihikari.Plugin.Models"
-      Version="[2.0.1]"
+      Version="[2.0.2]"
       ExcludeAssets="runtime"
     />
   </ItemGroup>

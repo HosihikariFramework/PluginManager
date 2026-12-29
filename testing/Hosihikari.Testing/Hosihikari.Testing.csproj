@@ -27,17 +27,16 @@
 
   <ItemGroup Condition="!Exists('../../../Plugin.Abstractions/src/Hosihikari.Plugin.Abstractions.csproj')">
     <!-- 契约 3 才有异步钩子与 ILoaderContext（FX-0059）；无并列检出时按发布后的版本取。 -->
-    <PackageReference Include="Hosihikari.Plugin.Abstractions" Version="[2.0.1,3.0.0)" />
+    <PackageReference Include="Hosihikari.Plugin.Abstractions" Version="[2.0.2,3.0.0)" />
   </ItemGroup>
 
   <ItemGroup Condition="Exists('../../src/Hosihikari.PluginManager.csproj')">
     <ProjectReference Include="../../src/Hosihikari.PluginManager.csproj" />
   </ItemGroup>
 
-  <!-- Standalone builds use the manager line the harness was validated against. PluginManager
-       1.2.0 changed distribution and version metadata only; 1.3.0 enforces the new manifest
-       rules, so the pin moves together with a Testing release. -->
+  <!-- Standalone builds use the v2 manager line. 2.0.2 is the lowest restorable package whose
+       contract 3 matches the Abstractions range above. -->
   <ItemGroup Condition="!Exists('../../src/Hosihikari.PluginManager.csproj')">
-    <PackageReference Include="Hosihikari.PluginManager" Version="[1.3.0]" />
+    <PackageReference Include="Hosihikari.PluginManager" Version="[2.0.2,3.0.0)" />
   </ItemGroup>
 </Project>
