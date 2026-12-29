@@ -32,9 +32,10 @@ harness.Manager.RegisterLoader(new MyLoader());
 harness.Load("MyPlugin");
 ```
 
-Standalone builds reference `Hosihikari.PluginManager` 1.3.0 — the line the harness was validated
-against. PluginManager 1.3.0 enforces the mandatory `hosihikari` dependency and the `packageKind`
-rules, so the pin moves together with a Testing release.
+Standalone builds pin `Hosihikari.PluginManager` to `[1.3.0]` in the csproj. That line predates
+the v2 contract this source targets (async hooks and `ILoaderContext`), so the standalone pin needs
+to move to the matching 2.x line with a Testing release; builds inside this repository use the
+project reference.
 
 The core is distributed as a release archive and as the `Hosihikari.PluginManager` NuGet package,
 starting at 1.1.0. `Hosihikari.Testing` is MIT; the core package is LGPL-3.0-or-later.

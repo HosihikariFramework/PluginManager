@@ -4,7 +4,7 @@
 
 星光框架的**插件管理器**：把插件包发现出来、按依赖图装载、各自关进一个可回收的 ALC、驱动它的生命周期，并在任何一环失败时只让它自己倒下。
 
-插件契约在另一个仓与另一个包：[`Hosihikari.Plugin.Abstractions`](https://www.nuget.org/packages/Hosihikari.Plugin.Abstractions)。
+插件契约在另一个仓与两个包：[`Hosihikari.Plugin.Abstractions`](https://www.nuget.org/packages/Hosihikari.Plugin.Abstractions) 与 [`Hosihikari.Plugin.Models`](https://www.nuget.org/packages/Hosihikari.Plugin.Models)。
 
 ## 这个仓里有什么
 
@@ -23,22 +23,26 @@ dotnet run --project host/Hosihikari.PluginManager.Host.csproj -c Release
 
 它把整份断言清单跑一遍，任一条不过就以非零退出。**必须 `-c Release`** —— Debug 保留局部变量引用，会让卸载验证假失败。
 
-CI 跑的就是这一条命令，走的也是外部插件作者拿到契约的那条路（从 nuget.org 取包）。
+CI 跑的就是这一条命令。CI 把契约与 McMaster fork 一并检出在本仓旁边，对着它们的源码构建；独立检出的本仓才从 nuget.org 取契约，和外部插件作者一样。
 
 ## 契约怎么被拿到
 
-`src/` 与 `test/` 里的项目对 `Hosihikari.Plugin.Abstractions` 有两种拿法，按兄弟目录在不在自动择一：
+`src/`、`test/` 与 `testing/` 里的项目对契约有两种拿法，按兄弟目录在不在自动择一。契约由两个包组成：`Hosihikari.Plugin.Abstractions` 与 `Hosihikari.Plugin.Models`。
 
 - **两个仓并列摆放** → `ProjectReference`。改契约不用重新打包。
-- **只检出本仓**（CI、以及任何外部消费者）→ `PackageReference`，版本精确钉住。跟着契约的 API 面走。
+- **只检出本仓**（独立 clone 与外部消费者）→ `PackageReference` 版本区间（例如 `[2.0.2,3.0.0)`），从 nuget.org 解析。
 
 本机库的 RID 优先解析走 McMaster 的 fork；它也必须作为兄弟目录检出（CI 就是这么摆的）。
 
 ## 配置与状态
 
-构造函数重载接受 `PluginManagerOptions`。`UnloadVerificationTimeout` 默认 30 秒；有限值必须为正且
-不超过约 49.7 天，`Timeout.InfiniteTimeSpan` 关闭计时器、一直等到加载器的验证结束。超时按卸载
-失败记录，报告会如实写明；槽位保持 `Detached`，因此 `Plugins` 仍会返回它。
+构造函数重载接受 `PluginManagerOptions`。`HookTimeout`、`UnloadVerificationTimeout` 与
+`ComponentStopTimeout` 默认都是 30 秒；有限值必须为正且不超过约 49.7 天，`Timeout.InfiniteTimeSpan`
+关闭对应计时器。`OwnsPluginSet` 默认为 `false`；仅当它为 `true` 时 `Reload` 可用。
+
+`UnloadVerificationTimeout` 超时按卸载失败记录，报告会如实写明；槽位保持 `Detached`，因此
+`Plugins` 仍会返回它。钩子超时只是不再等待该钩子：`OnDisable`/`OnUnload` 超时后卸载照常继续
+（槽位仍可能被移除），`OnEnable` 超时则插件保持装上但停用。组件停止超时会记账，进程退出继续。
 
 ```csharp
 var options = new PluginManagerOptions

@@ -38,7 +38,8 @@ do the same when changing the contract or native probing.
 - Operator-facing messages (logs, load reports, unload reasons) come from `src/Resources/CoreStrings.resx`
   (neutral English) and `CoreStrings.zh.resx`; exception messages are English (FX-0050).
 - On release, keep the tar+gzip `hosihikari-core-<version>.sei` name, `src/Hosihikari.PluginManager.csproj`
-  version, and core dependency ranges in sync. The archive extracts at the server root and writes
+  version, and core dependency ranges in sync; the release workflow checks the csproj version
+  against the tag only in its NuGet job. The archive extracts at the server root and writes
   `plugins/hosihikari/`. `Hosihikari.Plugin.Build`, `Hosihikari.Plugin.Pack`, and
   `Hosihikari.Testing` are versioned independently. The packer is also the
   `Hosihikari.Plugin.Pack` dotnet tool (`hosihikari-pack`); keep `dotnet pack` working and publish

@@ -1,8 +1,8 @@
 ﻿# Hosihikari.Plugin.Pack
 
 Command-line packer for Hosihikari plugin packages. It validates the manifest, restores
-`#:package` dependencies at pack time, and copies `#:include` files, so the server never downloads
-packages while loading a plugin.
+`#:package` dependencies at pack time (following `#:include` files to find them), and copies the
+whole source tree into the package, so the server never downloads packages while loading a plugin.
 
 ```bash
 dotnet tool install --global Hosihikari.Plugin.Pack

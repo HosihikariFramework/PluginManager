@@ -6,8 +6,9 @@ The **core** of the Hosihikari framework: it discovers plugin packages, loads th
 order, puts each one in its own collectible ALC, drives its lifecycle, and — when any step fails —
 takes down only that plugin.
 
-The plugin contract lives in another repository and another package:
-[`Hosihikari.Plugin.Abstractions`](https://www.nuget.org/packages/Hosihikari.Plugin.Abstractions).
+The plugin contract lives in another repository and two packages:
+[`Hosihikari.Plugin.Abstractions`](https://www.nuget.org/packages/Hosihikari.Plugin.Abstractions) and
+[`Hosihikari.Plugin.Models`](https://www.nuget.org/packages/Hosihikari.Plugin.Models).
 
 ## What is in this repository
 
@@ -28,27 +29,34 @@ It runs the whole assertion list and exits non-zero if any of them fails. **`-c 
 required** — a Debug build keeps local variable references alive and makes the unload verification
 fail spuriously.
 
-That command is what CI runs, and it gets the contract from nuget.org the same way an external
-plugin author does.
+That command is what CI runs. CI checks out the contract and the McMaster fork beside this
+repository, so it builds against their sources; a standalone checkout gets the contract from
+nuget.org the same way an external plugin author does.
 
 ## How the contract is obtained
 
-The projects under `src/` and `test/` pick between two references automatically, depending on
-whether the sibling checkout exists:
+The projects under `src/`, `test/`, and `testing/` pick between two references automatically,
+depending on whether the sibling checkout exists. The contract spans two packages,
+`Hosihikari.Plugin.Abstractions` and `Hosihikari.Plugin.Models`:
 
 - **Both repositories side by side** → `ProjectReference`. Changing the contract needs no repack.
+- **This repository alone** (standalone clones and external consumers) → `PackageReference` version
+  ranges (for example `[2.0.2,3.0.0)`), resolved from nuget.org.
 
 The RID-first native library probe uses the McMaster fork; check that out as a sibling too (CI does).
-- **This repository alone** (CI, and any external consumer) → `PackageReference`, pinned to an exact
-  version.
 
 ## Options and status
 
-The constructor overload accepts `PluginManagerOptions`. `UnloadVerificationTimeout` defaults to
-30 seconds; a finite value must be positive and no more than about 49.7 days, and
-`Timeout.InfiniteTimeSpan` turns the timer off and waits until the loader's verification finishes.
-A timeout is a failed unload: the report says so, and the slot stays `Detached`, so `Plugins` keeps
-returning it.
+The constructor overload accepts `PluginManagerOptions`. `HookTimeout`, `UnloadVerificationTimeout`,
+and `ComponentStopTimeout` each default to 30 seconds; a finite value must be positive and no more
+than about 49.7 days, and `Timeout.InfiniteTimeSpan` turns that timer off. `OwnsPluginSet` defaults
+to `false`; `Reload` is available only when it is `true`.
+
+An `UnloadVerificationTimeout` timeout is a failed unload: the report says so, and the slot stays
+`Detached`, so `Plugins` keeps returning it. A hook timeout only stops waiting for the hook: an
+`OnDisable`/`OnUnload` timeout lets unloading continue (and the slot can still be removed), while an
+`OnEnable` timeout leaves the plugin loaded but disabled. A component stop timeout is reported and
+process shutdown continues.
 
 ```csharp
 var options = new PluginManagerOptions
